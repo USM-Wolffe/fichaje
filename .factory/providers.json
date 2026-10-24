@@ -1,0 +1,5 @@
+{
+  "claude": {"executable": "claude", "enabled": true, "available": false, "mode": "manual", "model": null, "note": "Activar manualmente cuando vuelva tu acceso. Modelo elegido en tu cliente."},
+  "codex": {"executable": "codex", "enabled": true, "available": true, "mode": "manual", "model": null, "note": "Captain inicial. Sin API keys ni invocaciones automáticas."},
+  "cursor": {"executable": "cursor-agent", "enabled": true, "available": true, "mode": "manual", "model": null, "note": "Ajustar executable a agent si corresponde a tu instalación."}
+}

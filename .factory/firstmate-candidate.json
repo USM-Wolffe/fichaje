@@ -1,0 +1,10 @@
+{
+  "candidate": "firstmate",
+  "upstream": "https://github.com/kunchenguid/firstmate",
+  "status": "documented-manual-bridge",
+  "native_runtime_validated": false,
+  "input": ["handoff_packet", "existing_worktree", "openspec_change", "role", "resolved_provider"],
+  "output": ["durable_notes", "gate_evidence", "ready-for-review"],
+  "invariants": ["OpenSpec owns requirements", "Factory owns task state", "Do not allocate a second worktree for an existing task"],
+  "next_experiment": "Read-only packet review in a separate Firstmate home; native dispatch needs an explicit adapter."
+}

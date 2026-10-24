@@ -24,9 +24,19 @@ Thumbs.db
 # typescript
 *.tsbuildinfo
 
-# openspec (herramienta / specs locales, no subir al repo)
-/openspec/
+# OpenSpec y la memoria del piloto son parte del proyecto versionado.
 
 # documentación local; solo versionar README.md
 *.md
 !README.md
+!AGENTS.md
+!CLAUDE.md
+!STATE.md
+!/.factory/**/*.md
+!/openspec/**/*.md
+!/docs/pilot/**/*.md
+
+# ai-factory runtime
+.factory/.lock
+.factory/runtime/
+__pycache__/

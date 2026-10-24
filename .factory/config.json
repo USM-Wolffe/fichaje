@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "orchestrator_candidate": "firstmate",
+  "integration": "manual-contract-not-native-runtime",
+  "hooks": {
+    "pre_task": [
+      {
+        "name": "pre-task",
+        "argv": [
+          "{python}",
+          ".factory/hooks/task.py",
+          "pre"
+        ]
+      }
+    ],
+    "post_task": [
+      {
+        "name": "post-task",
+        "argv": [
+          "{python}",
+          ".factory/hooks/task.py",
+          "post"
+        ]
+      }
+    ]
+  },
+  "quality_gates": [
+    {
+      "name": "regression-tests",
+      "argv": [
+        "node",
+        "--test",
+        "tests/auto-capture.test.cjs"
+      ]
+    },
+    {
+      "name": "typecheck",
+      "argv": [
+        "node",
+        "node_modules/typescript/bin/tsc",
+        "--noEmit"
+      ]
+    },
+    {
+      "name": "lint",
+      "argv": [
+        "node",
+        "node_modules/next/dist/bin/next",
+        "lint"
+      ]
+    },
+    {
+      "name": "openspec",
+      "argv": [
+        "openspec",
+        "validate",
+        "--all",
+        "--strict",
+        "--no-interactive"
+      ]
+    }
+  ]
+}

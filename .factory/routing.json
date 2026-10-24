@@ -1,0 +1,9 @@
+{
+  "roles": {
+    "orchestrator": ["claude", "codex", "cursor"],
+    "planner": ["claude", "codex", "cursor"],
+    "implementer": ["codex", "cursor", "claude"],
+    "reviewer": ["cursor", "codex", "claude"]
+  },
+  "policy": "Primero enabled + available + ejecutable presente. En simulación no se exige ejecutable. Sin retry de peticiones ni parsing de cuotas. La ruta propone; captain/handoff registra el cambio explícito."
+}

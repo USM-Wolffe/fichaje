@@ -1,0 +1,4 @@
+schema: spec-driven
+context: |
+  Provider-independent software factory spike. Requirements live in openspec/.
+  Operational assignments and handoffs live in the primary checkout STATE.md.
