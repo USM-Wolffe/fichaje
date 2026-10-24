@@ -52,7 +52,7 @@ export default function CameraCapture() {
   }, []);
 
   const capturarRef = useRef<() => void>(() => {});
-  const { registerFrame } = useAutoCapture({
+  const { registerFrame, waitingForClear } = useAutoCapture({
     enabled: autoEnabled,
     busy: guardando,
     onFire: () => capturarRef.current(),
@@ -67,11 +67,11 @@ export default function CameraCapture() {
     if (!scanner || !video || !overlay) return;
     let rafId = 0;
     const tick = () => {
-      let detected = false;
+      let detected: boolean | null = null;
       try {
         detected = scanner.drawContour(video, overlay);
       } catch {
-        // un frame fallido no debe matar el loop
+        // Un fallo no demuestra ausencia: reinicia estabilidad, conserva el bloqueo.
       }
       registerFrame(detected);
       rafId = window.requestAnimationFrame(tick);
@@ -89,6 +89,7 @@ export default function CameraCapture() {
     if (!video || !canvas) return;
 
     setGuardando(true);
+    setErrorMsg("");
     try {
       const videoW = video.videoWidth;
       const videoH = video.videoHeight;
@@ -170,6 +171,8 @@ export default function CameraCapture() {
           flash={flash}
           fallbackNotice={fallbackNotice}
           autoEnabled={autoEnabled}
+          waitingForClear={waitingForClear}
+          captureError={errorMsg !== ""}
           onToggleAuto={toggleAuto}
           onCapturar={capturar}
         />

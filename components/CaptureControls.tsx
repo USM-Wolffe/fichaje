@@ -22,6 +22,8 @@ interface Props {
   flash: boolean;
   fallbackNotice: string;
   autoEnabled: boolean;
+  waitingForClear: boolean;
+  captureError: boolean;
   onToggleAuto: () => void;
   onCapturar: () => void;
 }
@@ -35,6 +37,8 @@ export default function CaptureControls(props: Props) {
     flash,
     fallbackNotice,
     autoEnabled,
+    waitingForClear,
+    captureError,
     onToggleAuto,
     onCapturar,
   } = props;
@@ -85,6 +89,17 @@ export default function CaptureControls(props: Props) {
           aria-label="Capturar ficha"
           className="absolute bottom-10 left-1/2 h-20 w-20 -translate-x-1/2 rounded-full border-4 border-white bg-white/95 shadow-lg active:scale-95 disabled:opacity-50"
         />
+      )}
+
+      {autoEnabled && waitingForClear && !guardando && !prepWaiting && (
+        <div
+          role="status"
+          className="pointer-events-none absolute bottom-10 left-1/2 w-max max-w-[90%] -translate-x-1/2 rounded-lg bg-black/80 px-4 py-3 text-center text-sm text-white"
+        >
+          {captureError
+            ? "No se guardó la ficha. Activa Manual para reintentar."
+            : "Retira la ficha para escanear la siguiente."}
+        </div>
       )}
 
       {flash && (
