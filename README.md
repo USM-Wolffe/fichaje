@@ -63,6 +63,10 @@ una ficha que ocupa desde el 15 % de la imagen y no confunde la rampa negra vac�
 hoja. Los 350 ms de estabilidad exigen además que las esquinas casi no se muevan (1,2 %
 del ancho de la imagen). Manual conserva el detector anterior de jscanify.
 
+Auto también espera el enfoque (`lib/sharpness.ts`): mide la nitidez en los bordes del papel
+y dispara cuando deja de cambiar 400 ms y se acerca a la mejor vista en la sesión. La primera
+ficha espera al menos 1,2 s. Si el celular no enfoca, toma la foto a los 3,5 s.
+
 Una ficha blanca sobre una mesa igual de blanca no se detecta en Auto; usa un fondo que
 contraste o Manual. El destello blanco de 120 ms al guardar es la señal que espera el
 alimentador: no cambiarlo sin ajustar también el programa del ESP32.

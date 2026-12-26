@@ -14,6 +14,21 @@ interface Result {
   setTotalGuardadas: (updater: (n: number | null) => number | null) => void;
 }
 
+// Algunos celulares parten con el enfoque fijo. Si el navegador permite elegir,
+// se pide que reenfoque solo; si no, la cámara queda como venía.
+async function pedirEnfoqueContinuo(stream: MediaStream): Promise<void> {
+  const track = stream.getVideoTracks()[0];
+  try {
+    const modos = (track?.getCapabilities?.() as { focusMode?: string[] } | undefined)?.focusMode;
+    if (!track || !modos?.includes("continuous")) return;
+    await track.applyConstraints({
+      advanced: [{ focusMode: "continuous" } as MediaTrackConstraintSet],
+    });
+  } catch {
+    // Sin control de enfoque: seguimos igual.
+  }
+}
+
 // Hook: abre la cámara trasera en la mayor resolución que el dispositivo
 // entregue, cuenta las fichas ya guardadas y deja el `videoRef` listo para
 // la captura. La detención del stream ocurre en el cleanup del effect.
@@ -48,6 +63,7 @@ export function useCameraStream(): Result {
           return;
         }
         streamRef.current = stream;
+        await pedirEnfoqueContinuo(stream);
         const video = videoRef.current;
         if (video) {
           video.srcObject = stream;

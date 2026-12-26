@@ -6,6 +6,7 @@ nota el recambio. Además cuenta como estable una ficha que todavía se mueve.
 ## What Changes
 - Auto comprueba que lo detectado sea papel y acepta fichas desde el 15 % de la imagen.
 - La estabilidad de 350 ms exige que las esquinas estén quietas.
+- Auto espera a que el celular termine de enfocar, con un plazo máximo de 3,5 s.
 - El destello de confirmación dura 120 ms desde que aparece en pantalla.
 - Manual conserva su detector y su comportamiento.
 

@@ -80,13 +80,15 @@ export default function CameraCapture() {
     const tick = () => {
       let detected: boolean | null = null;
       let corners: Quad | null = null;
+      let sharpness: number | null | undefined;
       try {
         corners = scanner.drawContour(video, overlay, autoEnabled ? "auto" : "manual");
         detected = corners !== null;
+        if (corners && autoEnabled) sharpness = scanner.measureFocus(video, corners);
       } catch {
         // Un fallo no demuestra ausencia: reinicia estabilidad, conserva el bloqueo.
       }
-      registerFrame(detected, corners);
+      registerFrame(detected, corners, sharpness);
       rafId = window.requestAnimationFrame(tick);
     };
     rafId = window.requestAnimationFrame(tick);

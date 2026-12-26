@@ -22,6 +22,18 @@ more than 1.2 % of the image width from where the period began.
 - **WHEN** a card is detected continuously while it moves
 - **THEN** no automatic capture occurs until it has been still for 350 ms
 
+### Requirement: Wait for focus before capture
+In automatic mode the scanner SHALL wait until the sharpness of the card edges has settled
+for 400 ms near the best sharpness of the session, for at most 3.5 s of stillness.
+
+#### Scenario: Phone focuses after the card arrives
+- **WHEN** the card is still but the image is blurry or its sharpness is changing
+- **THEN** no capture occurs until the sharpness settles
+
+#### Scenario: Phone cannot focus
+- **WHEN** the card has been still for 3.5 s without reaching a settled focus
+- **THEN** the capture occurs anyway
+
 ### Requirement: Manual capture keeps its detector
 The scanner SHALL use the previous largest-contour detection for manual captures.
 

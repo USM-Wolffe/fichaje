@@ -53,7 +53,11 @@ interface Options {
 }
 
 interface Result {
-  registerFrame: (detected: boolean | null, corners?: Quad | null) => void;
+  registerFrame: (
+    detected: boolean | null,
+    corners?: Quad | null,
+    sharpness?: number | null,
+  ) => void;
   waitingForClear: boolean;
 }
 
@@ -67,10 +71,10 @@ export function useAutoCapture(opts: Options): Result {
   onFireRef.current = onFire;
 
   const registerFrame = useCallback(
-    (detected: boolean | null, corners?: Quad | null) => {
+    (detected: boolean | null, corners?: Quad | null, sharpness?: number | null) => {
       const previous = stateRef.current;
       const next = advanceAutoCapture(previous, {
-        detected, corners, enabled, busy, now: performance.now(),
+        detected, corners, sharpness, enabled, busy, now: performance.now(),
       });
       stateRef.current = next.state;
       if (previous.waitingForClear !== next.state.waitingForClear) {

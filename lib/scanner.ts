@@ -8,6 +8,7 @@
 // Hay dos detectores: "manual" conserva el contorno más grande de jscanify y
 // "auto" usa `findPaper`, que además comprueba que lo encontrado sea papel.
 
+import { measureSharpness, type GrayPatch } from "./sharpness";
 import { findPaper, type PaperCv, type PaperMat, type Quad } from "./paper-detection";
 
 const OPENCV_CDN = "https://docs.opencv.org/4.x/opencv.js";
@@ -18,6 +19,8 @@ const RESULT_HEIGHT = 1600;
 const JPEG_QUALITY = 0.92;
 // El modo automático analiza el video en vivo reducido; la foto usa todos los píxeles.
 const LIVE_SIZE = 960;
+// Lado del recorte, en píxeles del video, para medir el enfoque en cada borde.
+const FOCUS_PATCH = 96;
 // Umbral mínimo de área del cuadrilátero detectado, relativo al frame del
 // video. Evita que jscanify confunda un recuadro interno de la ficha (grupo
 // de casillas, tabla) con la hoja completa: una casilla nunca supera ~10%
@@ -70,6 +73,8 @@ export interface Scanner {
     mode: DetectionMode,
   ): Quad | null;
   extractFicha(video: HTMLVideoElement, mode: DetectionMode): Promise<Blob | null>;
+  /** Nitidez de los bordes de la ficha; `corners` como los entrega `drawContour`. */
+  measureFocus(video: HTMLVideoElement, corners: Quad): number | null;
 }
 
 function isCvReady(): boolean {
@@ -276,5 +281,35 @@ export async function loadScanner(): Promise<Scanner> {
     });
   }
 
-  return { drawContour, extractFicha };
+  const focusCanvas = document.createElement("canvas");
+  focusCanvas.width = FOCUS_PATCH;
+  focusCanvas.height = FOCUS_PATCH;
+
+  // Lee del video sin reducir: a 960 px un desenfoque leve no se nota, pero en la
+  // foto completa ya emborrona la letra.
+  function measureFocus(video: HTMLVideoElement, corners: Quad): number | null {
+    const ctx = focusCanvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return null;
+    const w = video.videoWidth;
+    const [tl, tr, br, bl] = corners;
+    const patches: GrayPatch[] = [];
+    for (const [a, b] of [[tl, tr], [tr, br], [br, bl], [bl, tl]] as const) {
+      const x = Math.round(((a.x + b.x) / 2) * w - FOCUS_PATCH / 2);
+      const y = Math.round(((a.y + b.y) / 2) * w - FOCUS_PATCH / 2);
+      if (x < 0 || y < 0 || x + FOCUS_PATCH > w || y + FOCUS_PATCH > video.videoHeight) continue;
+      ctx.drawImage(video, x, y, FOCUS_PATCH, FOCUS_PATCH, 0, 0, FOCUS_PATCH, FOCUS_PATCH);
+      const rgba = ctx.getImageData(0, 0, FOCUS_PATCH, FOCUS_PATCH).data;
+      const data = new Uint8Array(FOCUS_PATCH * FOCUS_PATCH);
+      for (let i = 0; i < data.length; i++) data[i] = rgba[i * 4 + 1] ?? 0;
+      patches.push({
+        data,
+        width: FOCUS_PATCH,
+        height: FOCUS_PATCH,
+        horizontalEdge: Math.abs(b.x - a.x) > Math.abs(b.y - a.y),
+      });
+    }
+    return measureSharpness(patches);
+  }
+
+  return { drawContour, extractFicha, measureFocus };
 }
