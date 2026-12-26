@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { Quad } from "@/lib/paper-detection";
 import { advanceAutoCapture, initialAutoCaptureState } from "@/lib/auto-capture";
 
 const PREF_KEY = "fichascan.autoCapture";
@@ -52,11 +53,11 @@ interface Options {
 }
 
 interface Result {
-  registerFrame: (detected: boolean | null) => void;
+  registerFrame: (detected: boolean | null, corners?: Quad | null) => void;
   waitingForClear: boolean;
 }
 
-// Hook puro: recibe la señal "detectado/no detectado" por frame y decide
+// Hook puro: recibe por frame si hay ficha y dónde están sus esquinas, y decide
 // cuándo llamar `onFire`. Sin DOM, sin refs externos, sin lógica de cámara.
 export function useAutoCapture(opts: Options): Result {
   const { enabled, busy, onFire } = opts;
@@ -66,10 +67,10 @@ export function useAutoCapture(opts: Options): Result {
   onFireRef.current = onFire;
 
   const registerFrame = useCallback(
-    (detected: boolean | null) => {
+    (detected: boolean | null, corners?: Quad | null) => {
       const previous = stateRef.current;
       const next = advanceAutoCapture(previous, {
-        detected, enabled, busy, now: performance.now(),
+        detected, corners, enabled, busy, now: performance.now(),
       });
       stateRef.current = next.state;
       if (previous.waitingForClear !== next.state.waitingForClear) {

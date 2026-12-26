@@ -4,6 +4,11 @@
 //
 // OpenCV.js (~8 MB) se carga desde CDN al primer `loadScanner()`. jscanify
 // es una dependencia npm liviana (wrapper sobre `window.cv`).
+//
+// Hay dos detectores: "manual" conserva el contorno más grande de jscanify y
+// "auto" usa `findPaper`, que además comprueba que lo encontrado sea papel.
+
+import { findPaper, type PaperCv, type PaperMat, type Quad } from "./paper-detection";
 
 const OPENCV_CDN = "https://docs.opencv.org/4.x/opencv.js";
 const OPENCV_TIMEOUT_MS = 30_000;
@@ -11,6 +16,8 @@ const OPENCV_POLL_MS = 150;
 const RESULT_WIDTH = 2400;
 const RESULT_HEIGHT = 1600;
 const JPEG_QUALITY = 0.92;
+// El modo automático analiza el video en vivo reducido; la foto usa todos los píxeles.
+const LIVE_SIZE = 960;
 // Umbral mínimo de área del cuadrilátero detectado, relativo al frame del
 // video. Evita que jscanify confunda un recuadro interno de la ficha (grupo
 // de casillas, tabla) con la hoja completa: una casilla nunca supera ~10%
@@ -32,13 +39,10 @@ interface PaperCorners {
   bottomRightCorner?: CornerPoint;
 }
 
-interface CvMat {
-  delete(): void;
-}
+type CvMat = PaperMat;
 
-interface CvNamespace {
+interface CvNamespace extends PaperCv {
   imread(source: HTMLCanvasElement | HTMLImageElement | HTMLVideoElement): CvMat;
-  Mat: unknown;
 }
 
 interface JScanifyInstance {
@@ -56,9 +60,16 @@ type JScanifyClass = new () => JScanifyInstance;
 
 type WindowWithCv = Window & { cv?: CvNamespace };
 
+export type DetectionMode = "auto" | "manual";
+
 export interface Scanner {
-  drawContour(video: HTMLVideoElement, overlay: HTMLCanvasElement): boolean;
-  extractFicha(video: HTMLVideoElement): Promise<Blob | null>;
+  /** Dibuja el contorno y devuelve sus esquinas como fracción del ancho del video. */
+  drawContour(
+    video: HTMLVideoElement,
+    overlay: HTMLCanvasElement,
+    mode: DetectionMode,
+  ): Quad | null;
+  extractFicha(video: HTMLVideoElement, mode: DetectionMode): Promise<Blob | null>;
 }
 
 function isCvReady(): boolean {
@@ -110,10 +121,12 @@ function loadOpenCv(): Promise<void> {
 function drawVideoTo(
   video: HTMLVideoElement,
   canvas: HTMLCanvasElement,
+  maxSize = Infinity,
 ): boolean {
-  const w = video.videoWidth;
-  const h = video.videoHeight;
-  if (w === 0 || h === 0) return false;
+  if (video.videoWidth === 0 || video.videoHeight === 0) return false;
+  const scale = Math.min(1, maxSize / Math.max(video.videoWidth, video.videoHeight));
+  const w = Math.round(video.videoWidth * scale);
+  const h = Math.round(video.videoHeight * scale);
   if (canvas.width !== w) canvas.width = w;
   if (canvas.height !== h) canvas.height = h;
   const ctx = canvas.getContext("2d");
@@ -165,7 +178,7 @@ export async function loadScanner(): Promise<Scanner> {
   // umbral de área mínima. Devolver `null` aquí significa "no hay hoja
   // detectable que valga la pena" — drawContour deja el overlay limpio y
   // extractFicha cae al respaldo del frame completo.
-  function findAcceptableCorners(): Required<PaperCorners> | null {
+  function findLargestContour(): Required<PaperCorners> | null {
     const cv = (window as WindowWithCv).cv;
     if (!cv) return null;
     const mat = cv.imread(frameCanvas);
@@ -185,37 +198,64 @@ export async function loadScanner(): Promise<Scanner> {
     }
   }
 
+  function findPaperCorners(): Required<PaperCorners> | null {
+    const cv = (window as WindowWithCv).cv;
+    if (!cv) return null;
+    const mat = cv.imread(frameCanvas);
+    try {
+      const quad = findPaper(cv, mat);
+      if (!quad) return null;
+      const [topLeftCorner, topRightCorner, bottomRightCorner, bottomLeftCorner] = quad;
+      return { topLeftCorner, topRightCorner, bottomRightCorner, bottomLeftCorner };
+    } finally {
+      mat.delete();
+    }
+  }
+
+  function findCorners(mode: DetectionMode): Required<PaperCorners> | null {
+    return mode === "auto" ? findPaperCorners() : findLargestContour();
+  }
+
   function drawContour(
     video: HTMLVideoElement,
     overlay: HTMLCanvasElement,
-  ): boolean {
-    if (!drawVideoTo(video, frameCanvas)) return false;
-    const w = frameCanvas.width;
-    const h = frameCanvas.height;
+    mode: DetectionMode,
+  ): Quad | null {
+    if (!drawVideoTo(video, frameCanvas, mode === "auto" ? LIVE_SIZE : Infinity)) return null;
+    const w = video.videoWidth;
+    const h = video.videoHeight;
     if (overlay.width !== w) overlay.width = w;
     if (overlay.height !== h) overlay.height = h;
     const ctx = overlay.getContext("2d");
-    if (!ctx) return false;
+    if (!ctx) return null;
     ctx.clearRect(0, 0, w, h);
 
-    const corners = findAcceptableCorners();
-    if (!corners) return false;
+    const corners = findCorners(mode);
+    if (!corners) return null;
+    const scale = w / frameCanvas.width;
+    const quad = [
+      corners.topLeftCorner,
+      corners.topRightCorner,
+      corners.bottomRightCorner,
+      corners.bottomLeftCorner,
+    ].map((p) => ({ x: p.x * scale, y: p.y * scale })) as Quad;
 
     ctx.strokeStyle = "#22d3ee"; // cyan-400: visible sobre cámara y blanco
     ctx.lineWidth = Math.max(4, Math.round(w / 400));
     ctx.beginPath();
-    ctx.moveTo(corners.topLeftCorner.x, corners.topLeftCorner.y);
-    ctx.lineTo(corners.topRightCorner.x, corners.topRightCorner.y);
-    ctx.lineTo(corners.bottomRightCorner.x, corners.bottomRightCorner.y);
-    ctx.lineTo(corners.bottomLeftCorner.x, corners.bottomLeftCorner.y);
+    ctx.moveTo(quad[0].x, quad[0].y);
+    for (const p of quad.slice(1)) ctx.lineTo(p.x, p.y);
     ctx.closePath();
     ctx.stroke();
-    return true;
+    return quad.map((p) => ({ x: p.x / w, y: p.y / w })) as Quad;
   }
 
-  async function extractFicha(video: HTMLVideoElement): Promise<Blob | null> {
+  async function extractFicha(
+    video: HTMLVideoElement,
+    mode: DetectionMode,
+  ): Promise<Blob | null> {
     if (!drawVideoTo(video, frameCanvas)) return null;
-    const corners = findAcceptableCorners();
+    const corners = findCorners(mode);
     if (!corners) return null;
     const result = jscanify.extractPaper(
       frameCanvas,

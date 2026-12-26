@@ -2,10 +2,20 @@
 export const STABLE_MS_NEEDED = 350;
 export const CLEAR_MS_NEEDED = 350;
 export const COOLDOWN_MS = 2000;
+// Cuánto pueden correrse las esquinas, como fracción del ancho de la imagen, sin
+// que la ficha deje de contar como quieta. Tolera el pulso y el ruido de detección.
+export const MAX_MOVE = 0.012;
+
+interface Corner {
+  x: number;
+  y: number;
+}
 
 export interface AutoCaptureState {
   waitingForClear: boolean;
   detectionSince: number | null;
+  // Posición de la ficha cuando empezó a contar la estabilidad.
+  restingAt: readonly Corner[] | null;
   clearSince: number | null;
   cooldownUntil: number;
 }
@@ -13,6 +23,8 @@ export interface AutoCaptureState {
 export interface AutoCaptureFrame {
   // null = no hay observación fiable (por ejemplo, falló el detector).
   detected: boolean | null;
+  // Esquinas como fracción del ancho; sin ellas no se comprueba movimiento.
+  corners?: readonly Corner[] | null;
   enabled: boolean;
   busy: boolean;
   now: number;
@@ -22,9 +34,17 @@ export function initialAutoCaptureState(): AutoCaptureState {
   return {
     waitingForClear: false,
     detectionSince: null,
+    restingAt: null,
     clearSince: null,
     cooldownUntil: 0,
   };
+}
+
+function hasMoved(from: readonly Corner[], to: readonly Corner[]): boolean {
+  return to.some((p, i) => {
+    const start = from[i];
+    return !start || Math.hypot(p.x - start.x, p.y - start.y) > MAX_MOVE;
+  });
 }
 
 export function advanceAutoCapture(
@@ -61,7 +81,14 @@ export function advanceAutoCapture(
     return { state, fire: false };
   }
 
-  state.detectionSince ??= now;
+  const corners = frame.corners ?? null;
+  if (
+    state.detectionSince === null ||
+    (corners && state.restingAt && hasMoved(state.restingAt, corners))
+  ) {
+    state.detectionSince = now;
+    state.restingAt = corners;
+  }
   if (now - state.detectionSince < STABLE_MS_NEEDED) {
     return { state, fire: false };
   }

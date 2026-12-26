@@ -55,6 +55,21 @@ retirada física. Dos fichas que se sustituyen sin un intervalo visible de ausen
 pueden requerir Manual. La captura manual no activa la protección automática; reabrir
 la pantalla reinicia el estado local. No hay deduplicación por contenido de imagen.
 
+## Detección con el alimentador
+
+En Auto, `lib/paper-detection.ts` busca la ficha y comprueba que parezca papel: forma de
+ficha, bordes más claros que el fondo inmediato y como máximo un lado cortado. Así acepta
+una ficha que ocupa desde el 15 % de la imagen y no confunde la rampa negra vacía con una
+hoja. Los 350 ms de estabilidad exigen además que las esquinas casi no se muevan (1,2 %
+del ancho de la imagen). Manual conserva el detector anterior de jscanify.
+
+Una ficha blanca sobre una mesa igual de blanca no se detecta en Auto; usa un fondo que
+contraste o Manual. El destello blanco de 120 ms al guardar es la señal que espera el
+alimentador: no cambiarlo sin ajustar también el programa del ESP32.
+
+Las imágenes de `tests/fixtures/alimentador/` son simuladas, no fotos. Falta probar con un
+celular y la máquina reales.
+
 ## Verificar
 
 ```powershell
