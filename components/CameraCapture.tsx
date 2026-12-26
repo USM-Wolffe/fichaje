@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createFicha } from "@/lib/db";
-import type { Scanner } from "@/lib/scanner";
+import type { Quad } from "@/lib/paper-detection";
+import type { DetectionMode, Scanner } from "@/lib/scanner";
 import OrientationGate from "./OrientationGate";
 import CaptureControls from "./CaptureControls";
 import CameraStatusOverlay from "./CameraStatusOverlay";
@@ -11,6 +12,8 @@ import { useAutoCapture, useAutoCapturePref } from "./useAutoCapture";
 
 const JPEG_QUALITY = 0.92;
 const FALLBACK_NOTICE_MS = 2000;
+// El alimentador confirma la foto con este destello: no acortarlo ni quitarlo.
+const FLASH_MS = 120;
 const CONTAINER_STYLE: CSSProperties = { containerType: "size" };
 
 export default function CameraCapture() {
@@ -51,11 +54,19 @@ export default function CameraCapture() {
     };
   }, []);
 
-  const capturarRef = useRef<() => void>(() => {});
+  // Se cuenta desde que el destello ya está en pantalla, para que un análisis de
+  // imagen lento no lo acorte.
+  useEffect(() => {
+    if (!flash) return;
+    const timer = window.setTimeout(() => setFlash(false), FLASH_MS);
+    return () => window.clearTimeout(timer);
+  }, [flash]);
+
+  const capturarRef = useRef<(mode: DetectionMode) => void>(() => {});
   const { registerFrame, waitingForClear } = useAutoCapture({
     enabled: autoEnabled,
     busy: guardando,
-    onFire: () => capturarRef.current(),
+    onFire: () => capturarRef.current("auto"),
   });
 
   // Loop de detección en vivo. Sólo corre con scanner cargado y cámara lista.
@@ -68,21 +79,25 @@ export default function CameraCapture() {
     let rafId = 0;
     const tick = () => {
       let detected: boolean | null = null;
+      let corners: Quad | null = null;
+      let sharpness: number | null | undefined;
       try {
-        detected = scanner.drawContour(video, overlay);
+        corners = scanner.drawContour(video, overlay, autoEnabled ? "auto" : "manual");
+        detected = corners !== null;
+        if (corners && autoEnabled) sharpness = scanner.measureFocus(video, corners);
       } catch {
         // Un fallo no demuestra ausencia: reinicia estabilidad, conserva el bloqueo.
       }
-      registerFrame(detected);
+      registerFrame(detected, corners, sharpness);
       rafId = window.requestAnimationFrame(tick);
     };
     rafId = window.requestAnimationFrame(tick);
     return () => {
       window.cancelAnimationFrame(rafId);
     };
-  }, [estado, prepWaiting, scannerError, videoRef, registerFrame]);
+  }, [estado, prepWaiting, scannerError, videoRef, registerFrame, autoEnabled]);
 
-  async function capturar() {
+  async function capturar(mode: DetectionMode) {
     if (estado !== "lista" || guardando || prepWaiting) return;
     const video = videoRef.current;
     const canvas = canvasRef.current;
@@ -102,7 +117,7 @@ export default function CameraCapture() {
       const scanner = scannerRef.current;
       if (scanner && !scannerError) {
         try {
-          blob = await scanner.extractFicha(video);
+          blob = await scanner.extractFicha(video, mode);
         } catch {
           blob = null;
         }
@@ -129,7 +144,6 @@ export default function CameraCapture() {
       setCapturadasSesion((n) => n + 1);
       setTotalGuardadas((n) => (n ?? 0) + 1);
       setFlash(true);
-      window.setTimeout(() => setFlash(false), 120);
       if (fallback) {
         setFallbackNotice("Ficha sin detectar — se guardó la foto completa.");
         window.setTimeout(() => setFallbackNotice(""), FALLBACK_NOTICE_MS);
@@ -174,7 +188,7 @@ export default function CameraCapture() {
           waitingForClear={waitingForClear}
           captureError={errorMsg !== ""}
           onToggleAuto={toggleAuto}
-          onCapturar={capturar}
+          onCapturar={() => capturar("manual")}
         />
       )}
 
